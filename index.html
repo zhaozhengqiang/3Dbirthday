@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>祝小公举生日快乐！</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { overflow: hidden; background: #0a0015; font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif; }
+#container { width: 100vw; height: 100vh; position: relative; }
+canvas { display: block; }
+
+/* CSS2D label styles */
+.blessing {
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-weight: bold;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 0 10px currentColor, 0 0 20px currentColor;
+  transition: opacity 0.5s;
+  backdrop-filter: blur(2px);
+}
+.blessing.pink { color: #FF69B4; background: rgba(255,105,180,0.12); }
+.blessing.gold { color: #FFD700; background: rgba(255,215,0,0.10); }
+.blessing.sky { color: #87CEEB; background: rgba(135,206,235,0.10); }
+.blessing.purple { color: #DDA0DD; background: rgba(221,160,221,0.12); }
+.blessing.coral { color: #FF7F7F; background: rgba(255,127,127,0.10); }
+.blessing.mint { color: #98FB98; background: rgba(152,251,152,0.10); }
+.blessing.orange { color: #FFB347; background: rgba(255,179,71,0.10); }
+.blessing.rose { color: #FF1493; background: rgba(255,20,147,0.12); }
+.blessing.cyan { color: #00CED1; background: rgba(0,206,209,0.10); }
+.blessing.lavender { color: #B19CD9; background: rgba(177,156,217,0.12); }
+
+/* Title styles */
+.main-title {
+  color: #FFD700;
+  font-size: 48px;
+  font-weight: bold;
+  text-shadow: 0 0 20px rgba(255,215,0,0.8), 0 0 40px rgba(255,105,180,0.6), 0 0 80px rgba(255,105,180,0.4);
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  letter-spacing: 8px;
+  animation: titleGlow 2s ease-in-out infinite;
+}
+@keyframes titleGlow {
+  0%, 100% { text-shadow: 0 0 20px rgba(255,215,0,0.8), 0 0 40px rgba(255,105,180,0.6), 0 0 80px rgba(255,105,180,0.4); }
+  50% { text-shadow: 0 0 30px rgba(255,215,0,1), 0 0 60px rgba(255,105,180,0.8), 0 0 100px rgba(255,105,180,0.6); }
+}
+.sub-title {
+  color: #FFB6C1;
+  font-size: 22px;
+  font-weight: bold;
+  text-shadow: 0 0 15px rgba(255,182,193,0.8), 0 0 30px rgba(255,105,180,0.4);
+  pointer-events: none;
+  user-select: none;
+  text-align: center;
+  letter-spacing: 4px;
+  margin-top: 10px;
+}
+
+/* Heart particle styles */
+.heart-burst {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+}
+.heart-particle {
+  position: absolute;
+  font-size: 24px;
+  animation: floatUp 1.5s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0) scale(0.5) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(-200px) scale(1.5) rotate(360deg); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .main-title { font-size: 32px; letter-spacing: 4px; }
+  .sub-title { font-size: 16px; }
+}
+</style>
+</head>
+<body>
+
+<div id="container"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// ==================== Scene Setup ====================
+const container = document.getElementById('container');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a0015, 0.012);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.set(8, 5, 10);
+camera.lookAt(0, 0, 0);
+
+// WebGL Renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+
+// CSS2D Renderer
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(window.innerWidth, window.innerHeight);
+labelRenderer.domElement.style.position = 'absolute';
+labelRenderer.domElement.style.top = '0';
+labelRenderer.domElement.style.pointerEvents = 'none';
+container.appendChild(labelRenderer.domElement);
+
+// ==================== Lighting ====================
+const ambient = new THREE.AmbientLight(0x404060, 0.5);
+scene.add(ambient);
+
+const mainLight = new THREE.DirectionalLight(0xffd4e6, 1.2);
+mainLight.position.set(5, 12, 8);
+mainLight.castShadow = true;
+scene.add(mainLight);
+
+const fillLight = new THREE.DirectionalLight(0x87ceeb, 0.5);
+fillLight.position.set(-5, 5, -8);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xff69b4, 0.4);
+rimLight.position.set(0, -3, -10);
+scene.add(rimLight);
+
+const topLight = new THREE.PointLight(0xffd700, 0.8, 15);
+topLight.position.set(0, 8, 0);
+scene.add(topLight);
+
+// Colored accent lights
+const colors = [0xff69b4, 0x87ceeb, 0xdda0dd, 0xffd700];
+colors.forEach((color, i) => {
+  const angle = (i / colors.length) * Math.PI * 2;
+  const pl = new THREE.PointLight(color, 0.3, 12);
+  pl.position.set(Math.cos(angle) * 6, 2, Math.sin(angle) * 6);
+  scene.add(pl);
+});
+
+// ==================== Cake ====================
+const cakeGroup = new THREE.Group();
+scene.add(cakeGroup);
+
+// Platform
+const platformGeo = new THREE.CylinderGeometry(4.2, 4.5, 0.4, 64);
+const platformMat = new THREE.MeshStandardMaterial({
+  color: 0x2a1a3a,
+  roughness: 0.7,
+  metalness: 0.2,
+});
+const platform = new THREE.Mesh(platformGeo, platformMat);
+platform.position.y = -1.5;
+platform.receiveShadow = true;
+platform.castShadow = true;
+cakeGroup.add(platform);
+
+// Platform rim
+const rimGeo = new THREE.TorusGeometry(4.35, 0.08, 16, 64);
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.3, metalness: 0.6 });
+const rim = new THREE.Mesh(rimGeo, rimMat);
+rim.position.y = -1.28;
+rim.rotation.x = Math.PI / 2;
+cakeGroup.add(rim);
+
+// Cake layers
+const layers = [
+  { radius: 3.2, height: 0.9, y: -0.55, color: 0xff6b9d },
+  { radius: 2.6, height: 0.8, y: 0.3, color: 0xffb6c1 },
+  { radius: 2.0, height: 0.8, y: 1.1, color: 0xfff0f5 },
+];
+
+layers.forEach((layer) => {
+  const geo = new THREE.CylinderGeometry(layer.radius, layer.radius + 0.1, layer.height, 48);
+  const mat = new THREE.MeshStandardMaterial({
+    color: layer.color,
+    roughness: 0.4,
+    metalness: 0.1,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = layer.y;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  cakeGroup.add(mesh);
+
+  // Frosting trim on top edge
+  const trimGeo = new THREE.TorusGeometry(layer.radius - 0.05, 0.08, 12, 48);
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc,
+    roughness: 0.3,
+    metalness: 0.05,
+  });
+  const trim = new THREE.Mesh(trimGeo, trimMat);
+  trim.position.y = layer.y + layer.height / 2;
+  trim.rotation.x = Math.PI / 2;
+  cakeGroup.add(trim);
+
+  // Bottom trim
+  const btrimGeo = new THREE.TorusGeometry(layer.radius + 0.05, 0.06, 12, 48);
+  const btrimMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc,
+    roughness: 0.3,
+    metalness: 0.05,
+  });
+  const btrim = new THREE.Mesh(btrimGeo, btrimMat);
+  btrim.position.y = layer.y - layer.height / 2;
+  btrim.rotation.x = Math.PI / 2;
+  cakeGroup.add(btrim);
+});
+
+// Decorative dots (sprinkles)
+const sprinkleColors = [0xff69b4, 0xffd700, 0x87ceeb, 0xdda0dd, 0x98fb98, 0xff7f7f];
+layers.forEach((layer) => {
+  const count = Math.floor(layer.radius * 12);
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const r = Math.random() * (layer.radius - 0.3) + 0.3;
+    const dotGeo = new THREE.SphereGeometry(0.05, 6, 6);
+    const dotMat = new THREE.MeshStandardMaterial({
+      color: sprinkleColors[Math.floor(Math.random() * sprinkleColors.length)],
+      roughness: 0.2,
+      metalness: 0.3,
+    });
+    const dot = new THREE.Mesh(dotGeo, dotMat);
+    dot.position.set(
+      Math.cos(angle) * r,
+      layer.y + layer.height / 2 + 0.03,
+      Math.sin(angle) * r
+    );
+    cakeGroup.add(dot);
+  }
+});
+
+// Candles
+const candlePositions = [
+  { x: -0.6, z: 0.6 },
+  { x: 0.6, z: 0.6 },
+  { x: 0, z: -0.8 },
+  { x: -0.6, z: -0.4 },
+  { x: 0.6, z: -0.4 },
+];
+
+candlePositions.forEach((pos) => {
+  const candleGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.5, 12);
+  const candleMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8dc,
+    roughness: 0.6,
+    emissive: 0xfff8dc,
+    emissiveIntensity: 0.05,
+  });
+  const candle = new THREE.Mesh(candleGeo, candleMat);
+  candle.position.set(pos.x, 1.5, pos.z);
+  candle.castShadow = true;
+  cakeGroup.add(candle);
+
+  // Candle stripe
+  const stripeGeo = new THREE.TorusGeometry(0.085, 0.015, 8, 12);
+  const isPink = Math.random() > 0.5;
+  const stripeMat = new THREE.MeshStandardMaterial({
+    color: isPink ? 0xff69b4 : 0x87ceeb,
+    roughness: 0.3,
+  });
+  const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+  stripe.position.set(pos.x, 1.58, pos.z);
+  stripe.rotation.x = Math.PI / 2;
+  cakeGroup.add(stripe);
+
+  // Flame
+  const flameGroup = new THREE.Group();
+  flameGroup.position.set(pos.x, 1.75, pos.z);
+
+  const flameGeo = new THREE.SphereGeometry(0.06, 8, 8);
+  const flameMat = new THREE.MeshStandardMaterial({
+    color: 0xffa500,
+    emissive: 0xff4500,
+    emissiveIntensity: 2,
+    roughness: 0.1,
+  });
+  const flame = new THREE.Mesh(flameGeo, flameMat);
+  flame.scale.y = 1.8;
+  flameGroup.add(flame);
+
+  // Flame glow
+  const glowGeo = new THREE.SphereGeometry(0.15, 8, 8);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: 0xff6600,
+    transparent: true,
+    opacity: 0.2,
+  });
+  const glow = new THREE.Mesh(glowGeo, glowMat);
+  flameGroup.add(glow);
+
+  // Point light from flame
+  const flameLight = new THREE.PointLight(0xff6600, 0.8, 2);
+  flameLight.position.set(pos.x, 1.75, pos.z);
+  cakeGroup.add(flameLight);
+
+  cakeGroup.add(flameGroup);
+  flameGroup.userData = { flame, glow, light: flameLight };
+});
+
+// ==================== Stars Background ====================
+const starCount = 2000;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(starCount * 3);
+const starSizes = new Float32Array(starCount);
+const starColors = new Float32Array(starCount * 3);
+
+for (let i = 0; i < starCount; i++) {
+  const r = 30 + Math.random() * 70;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2 * Math.random() - 1);
+  starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi));
+  starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  starSizes[i] = 0.5 + Math.random() * 2;
+
+  const colorVal = 0.7 + Math.random() * 0.3;
+  const tint = Math.random();
+  if (tint < 0.3) {
+    starColors[i * 3] = 1;
+    starColors[i * 3 + 1] = colorVal;
+    starColors[i * 3 + 2] = colorVal * 0.8;
+  } else if (tint < 0.6) {
+    starColors[i * 3] = colorVal;
+    starColors[i * 3 + 1] = colorVal;
+    starColors[i * 3 + 2] = 1;
+  } else {
+    starColors[i * 3] = 1;
+    starColors[i * 3 + 1] = 1;
+    starColors[i * 3 + 2] = colorVal;
+  }
+}
+
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+
+const starMat = new THREE.PointsMaterial({
+  size: 0.3,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true,
+});
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// ==================== Confetti ====================
+const confettiCount = 500;
+const confettiGeo = new THREE.BufferGeometry();
+const confettiPos = new Float32Array(confettiCount * 3);
+const confettiColors = new Float32Array(confettiCount * 3);
+const confettiSizes = new Float32Array(confettiCount);
+const confettiVel = [];
+const confettiRot = [];
+
+const confettiColorPalette = [
+  [1, 0.41, 0.71], [1, 0.84, 0.0], [0.53, 0.81, 0.92],
+  [0.87, 0.63, 0.87], [0.6, 0.98, 0.6], [1, 0.5, 0.5],
+  [1, 0.08, 0.58], [0.69, 0.32, 0.87],
+];
+
+for (let i = 0; i < confettiCount; i++) {
+  confettiPos[i * 3] = (Math.random() - 0.5) * 20;
+  confettiPos[i * 3 + 1] = Math.random() * 15 - 2;
+  confettiPos[i * 3 + 2] = (Math.random() - 0.5) * 15;
+  const c = confettiColorPalette[Math.floor(Math.random() * confettiColorPalette.length)];
+  confettiColors[i * 3] = c[0];
+  confettiColors[i * 3 + 1] = c[1];
+  confettiColors[i * 3 + 2] = c[2];
+  confettiSizes[i] = 0.05 + Math.random() * 0.1;
+
+  confettiVel.push({
+    x: (Math.random() - 0.5) * 0.008,
+    y: -(0.01 + Math.random() * 0.02),
+    z: (Math.random() - 0.5) * 0.005,
+  });
+  confettiRot.push({
+    x: Math.random() * Math.PI * 2,
+    y: Math.random() * Math.PI * 2,
+    speed: 0.01 + Math.random() * 0.03,
+  });
+}
+
+confettiGeo.setAttribute('position', new THREE.BufferAttribute(confettiPos, 3));
+confettiGeo.setAttribute('color', new THREE.BufferAttribute(confettiColors, 3));
+confettiGeo.setAttribute('size', new THREE.BufferAttribute(confettiSizes, 1));
+
+const confettiMat = new THREE.PointsMaterial({
+  size: 0.15,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.8,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  sizeAttenuation: true,
+});
+const confetti = new THREE.Points(confettiGeo, confettiMat);
+scene.add(confetti);
+
+function updateConfetti() {
+  const pos = confetti.geometry.attributes.position.array;
+  for (let i = 0; i < confettiCount; i++) {
+    pos[i * 3] += confettiVel[i].x + Math.sin(Date.now() * 0.001 + i) * 0.002;
+    pos[i * 3 + 1] += confettiVel[i].y;
+    pos[i * 3 + 2] += confettiVel[i].z;
+
+    confettiRot[i].x += confettiRot[i].speed;
+    confettiRot[i].y += confettiRot[i].speed * 0.7;
+
+    if (pos[i * 3 + 1] < -5) {
+      pos[i * 3] = (Math.random() - 0.5) * 20;
+      pos[i * 3 + 1] = 10 + Math.random() * 3;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 15;
+    }
+  }
+  confetti.geometry.attributes.position.needsUpdate = true;
+}
+
+// ==================== Blessings (Danmaku) ====================
+const blessings = [
+  '祝小公举生日快乐！', '愿你永远开心快乐！', '每天都像今天一样幸福！',
+  '做最幸福的小公主！', '宇宙无敌美少女！', '永远十八岁！',
+  '被世界温柔以待', '所有愿望都实现', '每天都有好心情！',
+  '越来越漂亮！', '永远被宠爱！', '快乐的小仙女！',
+  '愿你每天都甜甜的', '做自己的太阳！', '闪闪发光！',
+  '被爱包围！', '心想事成！', '万事如意！',
+  '美丽动人！', '青春永驻！', '天天开心！',
+  '岁岁平安！', '前程似锦！', '未来可期！',
+  '可爱加倍！', '好运连连！', '甜甜的每一天',
+  '笑容常驻！', '永远少女！', '你是最棒的！',
+  '独一无二的你', '世界因你而美好', '每一天都精彩！',
+  '活成自己想要的样子', '被时光温柔对待', '所有的美好都属于你',
+  '快乐永相伴！', '幸福到永远！', '健康平安！',
+  '学业有成！', '好运爆棚！', '颜值爆表！',
+  '永远的小公主！', '最好的祝福送给你', '你是全世界最幸福的人',
+  '生日快乐天天快乐', '爱你哟！', '么么哒！',
+  '比心！', '宇宙第一可爱！', '元气满满！',
+  '永远热泪盈眶', '心中有爱，眼里有光', '不负韶华',
+  '未来星河璀璨', '愿你被幸福填满', '每一天都是礼物',
+  '像星星一样闪耀', '温柔且有力量', '做最快乐的自己',
+];
+
+const labelClasses = ['pink', 'gold', 'sky', 'purple', 'coral', 'mint', 'orange', 'rose', 'cyan', 'lavender'];
+const blessingObjects = [];
+const blessingCount = 80;
+
+function createBlessing() {
+  const text = blessings[Math.floor(Math.random() * blessings.length)];
+  const el = document.createElement('div');
+  el.className = 'blessing ' + labelClasses[Math.floor(Math.random() * labelClasses.length)];
+  el.textContent = text;
+  el.style.fontSize = (14 + Math.random() * 20) + 'px';
+  el.style.opacity = 0.4 + Math.random() * 0.6;
+
+  const label = new CSS2DObject(el);
+  return label;
+}
+
+for (let i = 0; i < blessingCount; i++) {
+  const label = createBlessing();
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 3.5 + Math.random() * 5;
+  const startY = -6 + Math.random() * 12;
+
+  label.position.set(
+    Math.cos(angle) * radius,
+    startY,
+    Math.sin(angle) * radius
+  );
+
+  label.userData = {
+    angle,
+    radius,
+    speed: 0.008 + Math.random() * 0.025,
+    startDelay: Math.random() * 30,
+    age: Math.random() * 30,
+    drift: (Math.random() - 0.5) * 0.002,
+    rotationSpeed: (Math.random() - 0.5) * 0.001,
+  };
+
+  scene.add(label);
+  blessingObjects.push(label);
+}
+
+function updateBlessings() {
+  for (const label of blessingObjects) {
+    const data = label.userData;
+    data.age += 1 / 60;
+
+    if (data.age < data.startDelay) continue;
+
+    label.position.y += data.speed;
+    data.angle += data.rotationSpeed;
+
+    // Gentle drift
+    const currentRadius = data.radius + Math.sin(data.age * 0.02) * 0.3;
+    label.position.x = Math.cos(data.angle) * currentRadius;
+    label.position.z = Math.sin(data.angle) * currentRadius;
+
+    // Slight sway
+    label.position.x += Math.sin(data.age * 0.03 + data.angle) * 0.05;
+    label.position.z += Math.cos(data.age * 0.025 + data.angle) * 0.05;
+
+    // Reset when reaching top
+    if (label.position.y > 8) {
+      label.position.y = -7 - Math.random() * 3;
+      data.angle = Math.random() * Math.PI * 2;
+      data.radius = 3.5 + Math.random() * 5;
+      data.speed = 0.008 + Math.random() * 0.025;
+      data.age = 0;
+      data.startDelay = Math.random() * 10;
+
+      // Refresh text
+      const text = blessings[Math.floor(Math.random() * blessings.length)];
+      const cls = labelClasses[Math.floor(Math.random() * labelClasses.length)];
+      const el = label.element;
+      el.textContent = text;
+      el.className = 'blessing ' + cls;
+      el.style.fontSize = (14 + Math.random() * 20) + 'px';
+      el.style.opacity = 0.4 + Math.random() * 0.6;
+    }
+  }
+}
+
+// ==================== Main Title ====================
+const titleEl = document.createElement('div');
+titleEl.className = 'main-title';
+titleEl.textContent = '祝小公举生日快乐';
+const titleLabel = new CSS2DObject(titleEl);
+titleLabel.position.set(0, 4.5, 0);
+scene.add(titleLabel);
+
+const subTitleEl = document.createElement('div');
+subTitleEl.className = 'sub-title';
+subTitleEl.textContent = 'HAPPY BIRTHDAY';
+const subTitleLabel = new CSS2DObject(subTitleEl);
+subTitleLabel.position.set(0, 3.7, 0);
+scene.add(subTitleLabel);
+
+// ==================== Fireworks ====================
+const fireworkParticles = [];
+
+function createFirework(x, y, z) {
+  const count = 60 + Math.floor(Math.random() * 40);
+  const color = confettiColorPalette[Math.floor(Math.random() * confettiColorPalette.length)];
+
+  for (let i = 0; i < count; i++) {
+    const geo = new THREE.SphereGeometry(0.05, 4, 4);
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color[0], color[1], color[2]),
+      transparent: true,
+      opacity: 1,
+    });
+    const particle = new THREE.Mesh(geo, mat);
+    particle.position.set(x, y, z);
+
+    const speed = 0.05 + Math.random() * 0.08;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.random() * Math.PI;
+
+    particle.userData = {
+      vx: speed * Math.sin(phi) * Math.cos(theta),
+      vy: speed * Math.cos(phi),
+      vz: speed * Math.sin(phi) * Math.sin(theta),
+      life: 1,
+      decay: 0.005 + Math.random() * 0.01,
+    };
+
+    scene.add(particle);
+    fireworkParticles.push(particle);
+  }
+}
+
+function updateFireworks() {
+  for (let i = fireworkParticles.length - 1; i >= 0; i--) {
+    const p = fireworkParticles[i];
+    const data = p.userData;
+    data.vy -= 0.001; // gravity
+    p.position.x += data.vx;
+    p.position.y += data.vy;
+    p.position.z += data.vz;
+    data.life -= data.decay;
+    p.material.opacity = Math.max(0, data.life);
+
+    if (data.life <= 0) {
+      scene.remove(p);
+      p.geometry.dispose();
+      p.material.dispose();
+      fireworkParticles.splice(i, 1);
+    }
+  }
+}
+
+// ==================== Click Handler ====================
+renderer.domElement.addEventListener('click', (event) => {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  const y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+  const vector = new THREE.Vector3(x, y, 0.5);
+  vector.unproject(camera);
+  const dir = vector.sub(camera.position).normalize();
+  const distance = -camera.position.y / dir.y;
+  const pos = camera.position.clone().add(dir.multiplyScalar(distance));
+
+  createFirework(pos.x, pos.y, pos.z);
+});
+
+// Auto fireworks
+setInterval(() => {
+  const angle = Math.random() * Math.PI * 2;
+  const radius = 3 + Math.random() * 4;
+  createFirework(
+    Math.cos(angle) * radius,
+    0.5 + Math.random() * 3,
+    Math.sin(angle) * radius
+  );
+}, 3000);
+
+// ==================== Window Resize ====================
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  labelRenderer.setSize(w, h);
+});
+
+// ==================== Animation Loop ====================
+let clock = new THREE.Clock();
+let time = 0;
+
+function animate() {
+  const delta = clock.getDelta();
+  time += delta;
+
+  // Orbit camera
+  const radius = 12;
+  const camX = Math.sin(time * 0.12) * radius;
+  const camZ = Math.cos(time * 0.12) * radius;
+  camera.position.x = camX;
+  camera.position.z = camZ;
+  camera.position.y = 4 + Math.sin(time * 0.08) * 1.5;
+  camera.lookAt(0, 1.5, 0);
+
+  // Cake gentle bob
+  cakeGroup.position.y = Math.sin(time * 0.3) * 0.05;
+  cakeGroup.rotation.y = Math.sin(time * 0.05) * 0.05;
+
+  // Flame animation
+  cakeGroup.children.forEach((child) => {
+    if (child.userData && child.userData.flame) {
+      const scale = 1 + Math.sin(time * 10 + child.position.x * 5) * 0.15;
+      child.userData.flame.scale.y = 1.8 * scale;
+      child.userData.glow.scale.setScalar(1 + Math.sin(time * 8 + child.position.z * 4) * 0.1);
+      child.userData.glow.material.opacity = 0.15 + Math.sin(time * 6 + child.position.x * 3) * 0.08;
+      child.userData.light.intensity = 0.6 + Math.sin(time * 7 + child.position.z * 4) * 0.2;
+    }
+  });
+
+  // Star twinkle
+  stars.rotation.y += 0.0001;
+
+  // Update systems
+  updateConfetti();
+  updateBlessings();
+  updateFireworks();
+
+  // Render
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+// ==================== Heart burst on double click ====================
+let clickCount = 0;
+let clickTimer = null;
+
+renderer.domElement.addEventListener('click', () => {
+  clickCount++;
+  if (clickCount === 1) {
+    clickTimer = setTimeout(() => { clickCount = 0; }, 300);
+  } else if (clickCount >= 2) {
+    clickCount = 0;
+    clearTimeout(clickTimer);
+    // Double click - big firework show
+    for (let i = 0; i < 5; i++) {
+      setTimeout(() => {
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 2 + Math.random() * 5;
+        createFirework(
+          Math.cos(angle) * radius,
+          0.5 + Math.random() * 4,
+          Math.sin(angle) * radius
+        );
+      }, i * 100);
+    }
+  }
+});
+
+console.log('🎂 祝小公举生日快乐！❤️');
+</script>
+</body>
+</html>
